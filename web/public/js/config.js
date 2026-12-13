@@ -39,4 +39,8 @@ export const URL_ABONNEMENT = 'https://runeride.fr/tarifs/';
 // (sinon la case ne ferait rien d'autre qu'afficher « météo indisponible »).
 export const METEO_BRANCHEE = false;
 
+// Autonomie du réservoir (abonnés) : Raido n'insère les stations qu'à partir de runeride-carto#14. Le moteur plus ancien ignore
+// sans erreur les champs `autonomie` et `stations` : le réglage ne ferait rien. À passer à true une fois ce moteur déployé.
+export const AUTONOMIE_BRANCHEE = false;
+
 export const CLE_JETON = 'runeride.jeton';
