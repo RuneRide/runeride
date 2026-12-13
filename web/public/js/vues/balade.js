@@ -136,7 +136,7 @@ export function vueBalade(racine, { params, id: idBalade }) {
     h('summary', {}, icone('reglages', 18), 'Éviter', resumeContraintes),
     h('div', { class: 'contenu' }, EVITEMENTS.map(([v, n]) => h('label', { class: 'case' }, cases[v], n)),
       blocMeteo,
-      h('p', { class: 'muted petit' }, METEO_BRANCHEE ? 'Étapes et autonomie arrivent dans une prochaine version.' : 'Étapes, autonomie et météo arrivent dans une prochaine version.')));
+      h('p', { class: 'muted petit' }, METEO_BRANCHEE ? 'L\'autonomie arrive dans une prochaine version.' : 'Autonomie et météo arrivent dans une prochaine version.')));
 
   const msg = h('div', { 'aria-live': 'polite' });
   const zoneResultat = h('div', { class: 'resultat-balade' });
@@ -245,7 +245,10 @@ export function vueBalade(racine, { params, id: idBalade }) {
   function redessinerEtapes() {
     for (const m of reperesEtapes) m.remove();
     reperesEtapes = carte ? etapes.map((p, i) => marqueur(carte, p, `Étape ${i + 1}`, '#f59e0b')) : [];
-    const rendues = resultat?.etapes?.length === etapes.length ? resultat.etapes : null;
+    // distances au passage seulement si le résultat a été calculé avec ces étapes-là, dans cet ordre (pas après un ▲ ▼ ou un retrait)
+    const envoyees = resultat?.requete?.etapes;
+    const aJour = Array.isArray(envoyees) && envoyees.length === etapes.length && envoyees.every((e, i) => e.lat === etapes[i][0] && e.lon === etapes[i][1]);
+    const rendues = aJour && resultat.etapes?.length === etapes.length ? resultat.etapes : null;
     listeEtapes.hidden = etapes.length === 0;
     listeEtapes.replaceChildren(...etapes.map((p, i) => {
       const bouton = (texte, label, action, desactive = false) => { const b = h('button', { class: 'btn', type: 'button', 'aria-label': label, disabled: desactive }, texte); b.addEventListener('click', action); return b; };
@@ -368,7 +371,7 @@ export function vueBalade(racine, { params, id: idBalade }) {
     return null;
   }
   function afficherResultat() {
-    if (etapes.length) redessinerEtapes(); // distances au passage de chaque étape
+    redessinerEtapes(); // distances au passage de chaque étape ; sans étape, efface les repères d'une balade affichée avant
     const r = resultat;
     dessinerTrace(r.points);
     const arriveeA = fmtHeure(new Date(Date.now() + r.duree_s * 1000).toISOString());
