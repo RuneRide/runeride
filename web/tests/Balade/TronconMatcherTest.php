@@ -101,9 +101,12 @@ final class TronconMatcherTest extends DbTestCase
         $this->raido([[10, 0], [10, 1]], '2026-10-18', null);
         $this->assertSame(1, $this->matcher()->matchPending($u)['apparies']);
         $this->assertSame(0, (int) $this->pdo->query("SELECT COALESCE(SUM(publique), 0) FROM trajets_troncons WHERE trip_id = $t")->fetchColumn(), 'moteur sans troncons_publics : rien de public');
-        $this->assertSame(1, $this->matcher()->matchPending($u)['apparies'], 'sans la liste des publics, le trajet est rapparié à la synchronisation suivante');
+        $this->assertSame(0, $this->matcher()->matchPending($u)['apparies'], 'moteur ancien : pas de rappariement à chaque synchronisation');
         $this->raido([[10, 0], [10, 1]], '2026-10-18', [[10, 1]]);
-        $this->assertSame(1, $this->matcher()->matchPending($u)['apparies']);
+        $this->assertSame(0, $this->matcher()->matchPending($u)['apparies'], 'moteur à jour, mais encore aucune preuve : on attend un nouveau trajet');
+        $this->trip($u, 'g2', '2026-10-02 08:00:00');
+        $this->assertSame(1, $this->matcher()->matchPending($u)['apparies'], 'le nouveau trajet est apparié et rend des publics');
+        $this->assertSame(1, $this->matcher()->matchPending($u)['apparies'], 'preuve faite : l\'ancien est rapparié à la synchronisation suivante');
         $this->assertSame([['10', '0', '0'], ['10', '1', '1']], array_map(fn ($r) => [(string) $r[0], (string) $r[1], (string) $r[2]], $this->pdo->query("SELECT way_id, segment, publique FROM trajets_troncons WHERE trip_id = $t ORDER BY segment")->fetchAll(\PDO::FETCH_NUM)));
         $this->assertSame(0, $this->matcher()->matchPending($u)['apparies'], 'une fois la liste reçue, plus rien à refaire');
         $this->raido([[10, 0]], '2026-10-18', []);

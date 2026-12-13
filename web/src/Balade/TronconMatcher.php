@@ -48,7 +48,7 @@ final class TronconMatcher
             // Une nouvelle version du graphe invalide les tronçons déjà rangés : on rapparie les plus récents, après les trajets jamais traités.
             $current = $this->currentGraphVersion();
             if ($current !== null) {
-                $pending = [...$pending, ...$this->troncons->staleTrips($uid, $current, $max - count($pending))];
+                $pending = [...$pending, ...$this->troncons->staleTrips($uid, $current, $max - count($pending), $this->troncons->enginePublishesPublics($current))];
             }
         }
         foreach ($pending as $i => $tripId) {

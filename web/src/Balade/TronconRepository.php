@@ -79,17 +79,26 @@ final class TronconRepository
     }
 
     /**
-     * Trajets appariés sur une autre version de graphe que $currentVersion, ou sans la liste des tronçons publics (le plus récent d'abord),
-     * au plus $limit : à rapparier, car les identifiants de tronçons ne valent que pour la version qui les a produits. Les inapparentables
-     * (version nulle) ne reviennent pas.
+     * Trajets appariés sur une autre version de graphe que $currentVersion (le plus récent d'abord), au plus $limit : à rapparier, car les
+     * identifiants de tronçons ne valent que pour la version qui les a produits. Avec $missingPublics, aussi ceux appariés sans la liste
+     * des tronçons publics. Les inapparentables (version nulle) ne reviennent pas.
      * @return list<int>
      */
-    public function staleTrips(int $userId, string $currentVersion, int $limit): array
+    public function staleTrips(int $userId, string $currentVersion, int $limit, bool $missingPublics = false): array
     {
         return array_map('intval', $this->db->fetchFirstColumn(
-            'SELECT t.id FROM trips t JOIN trajets_apparies a ON a.trip_id = t.id WHERE t.user_id = ? AND a.graph_version IS NOT NULL AND (a.graph_version <> ? OR a.publics = 0) AND t.points_count > 2 ORDER BY t.started_at DESC, t.id DESC LIMIT ' . max(1, $limit),
+            'SELECT t.id FROM trips t JOIN trajets_apparies a ON a.trip_id = t.id WHERE t.user_id = ? AND a.graph_version IS NOT NULL AND (a.graph_version <> ?' . ($missingPublics ? ' OR a.publics = 0' : '') . ') AND t.points_count > 2 ORDER BY t.started_at DESC, t.id DESC LIMIT ' . max(1, $limit),
             [$userId, $currentVersion],
         ));
+    }
+
+    /**
+     * Le moteur en service fournit-il troncons_publics ? Oui dès qu'un appariement sur cette version de graphe les a rendus (tous comptes
+     * confondus). Tant que non, rapparier les trajets qui n'ont pas la liste ne ferait que des appels inutiles à chaque synchronisation.
+     */
+    public function enginePublishesPublics(string $graphVersion): bool
+    {
+        return $this->db->fetchOne('SELECT 1 FROM trajets_apparies WHERE publics = 1 AND graph_version = ? LIMIT 1', [$graphVersion]) !== false;
     }
 
     /** Note qu'un trajet a été apparié (ou jugé inapparentable : couverture 0), pour ne pas le renvoyer à chaque synchronisation. */
