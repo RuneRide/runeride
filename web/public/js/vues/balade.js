@@ -4,7 +4,7 @@ import { icone } from '../icones.js';
 import { creerCarte, marqueur, marqueurPosition, cadrer } from '../carte.js';
 import { afficher, erreurVue, invitationAbonnement, ecranCarte } from './commun.js';
 import { decoderPolyligne, gpx, echantillonner } from '../polyligne.js';
-import { METEO_BRANCHEE } from '../config.js';
+import { METEO_BRANCHEE, AUTONOMIE_BRANCHEE } from '../config.js';
 
 // ---------- Balade (calculateur Raido) : spec docs/itineraire.md §6 ----------
 // La PWA demande un jeton court au PHP (POST /api/balade/jeton, décompte des paliers), puis appelle Raido
@@ -131,7 +131,7 @@ export function vueBalade(racine, { params, id: idBalade }) {
   const autonomie = h('input', { type: 'number', id: 'b-autonomie', min: 0, max: 1000, step: 10, inputmode: 'numeric', value: prefs.autonomieKm || '', placeholder: 'désactivée' });
   const niveau = h('select', { id: 'b-reservoir' }, [[1, 'Plein'], [0.75, '3/4'], [0.5, 'Moitié'], [0.25, '1/4']].map(([v, n]) => h('option', { value: String(v), selected: Number(prefs.reservoir) === v }, n)));
   const aideAutonomie = h('p', { class: 'muted petit' });
-  const blocAutonomie = h('div', { class: 'groupe-autonomie' },
+  const blocAutonomie = !AUTONOMIE_BRANCHEE ? null : h('div', { class: 'groupe-autonomie' },
     h('label', { for: 'b-autonomie' }, 'Autonomie du réservoir (km)'), autonomie,
     h('label', { for: 'b-reservoir' }, 'Niveau au départ'), niveau, aideAutonomie);
   // Météo (inactive tant que METEO_BRANCHEE est faux) : éviter pluie, vent fort et froid ressenti, aux seuils du Compte, à l'heure de passage.
@@ -144,7 +144,7 @@ export function vueBalade(racine, { params, id: idBalade }) {
     h('summary', {}, icone('reglages', 18), 'Éviter', resumeContraintes),
     h('div', { class: 'contenu' }, EVITEMENTS.map(([v, n]) => h('label', { class: 'case' }, cases[v], n)),
       blocMeteo, blocAutonomie,
-      METEO_BRANCHEE ? null : h('p', { class: 'muted petit' }, 'La météo arrive dans une prochaine version.')));
+      METEO_BRANCHEE && AUTONOMIE_BRANCHEE ? null : h('p', { class: 'muted petit' }, `${[AUTONOMIE_BRANCHEE ? null : 'L\'autonomie', METEO_BRANCHEE ? null : 'la météo'].filter(Boolean).join(' et ').replace(/^./, (c) => c.toUpperCase())} ${METEO_BRANCHEE || AUTONOMIE_BRANCHEE ? 'arrive' : 'arrivent'} dans une prochaine version.`)));
 
   const msg = h('div', { 'aria-live': 'polite' });
   const zoneResultat = h('div', { class: 'resultat-balade' });
@@ -354,7 +354,7 @@ export function vueBalade(racine, { params, id: idBalade }) {
       }
       const corps = requete(variante);
       let avisAutonomie = null; // propre à ce calcul : ne passe pas au suivant si celui-ci échoue ou est dépassé
-      if (estAbonne() && prefs.autonomieKm >= 30) {
+      if (AUTONOMIE_BRANCHEE && estAbonne() && prefs.autonomieKm >= 30) {
         try {
           const stations = await chargerStations();
           if (stations.length) { corps.autonomie = { km: prefs.autonomieKm, reservoir: prefs.reservoir }; corps.stations = stations; }

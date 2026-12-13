@@ -44,3 +44,6 @@ réordonnancement ▲ ▼, retrait, calcul par le vrai moteur (distance au passa
 `/api/ravitaillement` (grille de 2 km autour d'Annecy), vrai moteur, graphe de format 4. Vérifie le champ, l'envoi de `autonomie` et de `stations`
 à Raido, les pleins affichés (distance, prix) et que l'enregistrement ne garde pas la liste des stations. Avec un compte abonné,
 `scenario-balade.mjs` (quota de gratuits) et la ligne « grand itinéraire » de `scenario-etapes.mjs` ne s'appliquent plus.
+
+Prérequis de `scenario-autonomie.mjs` : `AUTONOMIE_BRANCHEE = true` dans `web/public/js/config.js` (faux tant que le moteur de
+runeride-carto#14 n'est pas déployé : le réglage reste alors caché).
