@@ -77,7 +77,7 @@ export function vueBalade(racine, { params, id: idBalade }) {
   let jeton = null;                 // { valeur, type, expire } : réutilisé 15 min (autre proposition, sens inverse)
   let resultat = null;              // dernière réponse de Raido + la requête envoyée
   let enregistree = null;           // { id, titre, partagee, cle } quand le résultat vient d'être enregistré ou rechargé
-  let avisAutonomie = null; let reperesStations = [];
+  let reperesStations = [];
   let compteur = 0; let pointage = null; // 'depart' | 'arrivee' | null
 
   // --- Points
@@ -326,12 +326,11 @@ export function vueBalade(racine, { params, id: idBalade }) {
   }
   /** Stations proches du départ, de l'arrivée et des étapes (route PHP des arrêts carburant, abonnés) : 50 km chacun, 500 au plus, les moins chères d'abord. */
   async function chargerStations() {
-    const centres = [depart, ...etapes, ...(prefs.retour ? [] : [arrivee])].filter(Boolean).slice(0, 4);
+    // tous les points (10 au plus : départ, arrivée, 8 étapes), lus en parallèle ; l'arrivée n'est plus coupée au-delà de 3 étapes
+    const centres = [depart, ...(prefs.retour ? [] : [arrivee]), ...etapes].filter(Boolean);
+    const reponses = await Promise.all(centres.map(([lat, lon]) => get('/api/ravitaillement', { lat, lon, rayon: 50, carburant: 'sp95', litres: 15, conso: 5 })));
     const vues = new Map();
-    for (const [lat, lon] of centres) {
-      const r = await get('/api/ravitaillement', { lat, lon, rayon: 50, carburant: 'sp95', litres: 15, conso: 5 });
-      for (const s of r.stations || []) if (!vues.has(s.id)) vues.set(s.id, s);
-    }
+    for (const r of reponses) for (const s of r.stations || []) if (!vues.has(s.id)) vues.set(s.id, s);
     return [...vues.values()].sort((a, b) => (a.prix_litre ?? 99) - (b.prix_litre ?? 99)).slice(0, 500)
       .map((s) => ({ lat: s.lat, lon: s.lon, nom: [s.marque, s.nom || s.ville].filter(Boolean).join(' · ').slice(0, 80) || undefined, prix: s.prix_litre ?? undefined }));
   }
@@ -354,11 +353,12 @@ export function vueBalade(racine, { params, id: idBalade }) {
         try { await chargerConnus(); } catch (e) { if (e.abonnementRequis) throw e; /* sans la liste : calcul sans pénalité, signalé plus bas */ }
       }
       const corps = requete(variante);
+      let avisAutonomie = null; // propre à ce calcul : ne passe pas au suivant si celui-ci échoue ou est dépassé
       if (estAbonne() && prefs.autonomieKm >= 30) {
         try {
           const stations = await chargerStations();
           if (stations.length) { corps.autonomie = { km: prefs.autonomieKm, reservoir: prefs.reservoir }; corps.stations = stations; }
-          else avisAutonomie = 'Aucune station connue près de ce point : l\'autonomie n\'a pas été prise en compte.';
+          else avisAutonomie = 'Aucune station connue près de ces points : l\'autonomie n\'a pas été prise en compte.';
         } catch (e) { avisAutonomie = 'Les stations n\'ont pas pu être lues : l\'autonomie n\'a pas été prise en compte.'; }
       }
       const r = await appelerRaido(j.raidoUrl, prefs.retour ? '/v1/balade' : '/v1/trajet', corps, j.valeur);
@@ -372,7 +372,7 @@ export function vueBalade(racine, { params, id: idBalade }) {
           if (r.graphe?.version && connus.graphe && r.graphe.version !== connus.graphe) avis.push('Vos trajets ont été rattachés à une autre version de la carte : la découverte peut être approximative jusqu\'à la prochaine synchronisation.');
         }
       }
-      if (avisAutonomie) { avis.push(avisAutonomie); avisAutonomie = null; }
+      if (avisAutonomie) avis.push(avisAutonomie);
       resultat = { ...r, avertissements: [...(r.avertissements || []), ...avis], requete: corps, points: decoderPolyligne(r.trace), type };
       afficherResultat();
     } catch (e) {
